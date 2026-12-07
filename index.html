@@ -279,6 +279,10 @@
                             <i class="ph ph-student"></i>
                             <span>Studenci</span>
                         </button>
+                        <button onclick="switchMainTab('classification-exams')" id="nav-classification-exams" class="nav-tab-btn admin-only hidden px-3 py-1.5 rounded-md text-sm font-medium text-indigo-200 hover:text-white hover:bg-indigo-800/60 flex items-center gap-1.5 whitespace-nowrap transition">
+                            <i class="ph ph-exam"></i>
+                            <span>Egzaminy klasyfikacyjne</span>
+                        </button>
                         <button onclick="switchMainTab('subjects')" id="nav-subjects" class="nav-tab-btn admin-only hidden px-3 py-1.5 rounded-md text-sm font-medium text-indigo-200 hover:text-white hover:bg-indigo-800/60 flex items-center gap-1.5 whitespace-nowrap transition">
                             <i class="ph ph-books"></i>
                             <span>Przedmioty i Wydziały</span>
@@ -410,7 +414,60 @@
             </section>
 
             <!-- ========================================================= -->
-            <!-- ZAKŁADKA 2: STUDENCI (TYLKO ADMINISTRATOR)                -->
+            <!-- ZAKŁADKA 2: EGZAMINY KLASYFIKACYJNE (ADMINISTRATOR)       -->
+            <!-- ========================================================= -->
+            <section id="tab-classification-exams" class="hidden space-y-5">
+                <div class="bg-white rounded-xl border border-slate-200 shadow-2xs p-4 sm:p-5">
+                    <div class="flex items-start gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
+                            <i class="ph ph-exam text-xl"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-base font-semibold text-slate-900">Egzaminy klasyfikacyjne</h2>
+                            <p class="mt-1 text-sm text-slate-500">Wybierz wydział i przedmiot, aby rozstrzygnąć sytuację studentów ze średnią ważoną poniżej 50%. Wynik egzaminu co najmniej 50% oznacza zaliczenie przedmiotu.</p>
+                        </div>
+                    </div>
+                    <div class="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label for="classification-faculty" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Wydział</label>
+                            <select id="classification-faculty" onchange="onClassificationFacultyChange()" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600">
+                                <option value="">-- Wybierz wydział --</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="classification-subject" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Przedmiot</label>
+                            <select id="classification-subject" onchange="renderClassificationExams()" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600" disabled>
+                                <option value="">-- Najpierw wybierz wydział --</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+                    <div class="p-4 sm:p-5 border-b border-slate-100">
+                        <h3 class="text-sm font-semibold text-slate-900">Studenci wymagający rozstrzygnięcia</h3>
+                        <p class="text-xs text-slate-500 mt-1">Średnia jest liczona z wprowadzonych ocen, z uwzględnieniem wag. Studenci bez ocen nie są uwzględniani.</p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500">
+                                    <th class="py-3 px-4 font-semibold">Nr indeksu</th>
+                                    <th class="py-3 px-4 font-semibold">Student</th>
+                                    <th class="py-3 px-4 font-semibold text-center">Średnia ważona</th>
+                                    <th class="py-3 px-4 font-semibold">Status / decyzja</th>
+                                    <th class="py-3 px-4 font-semibold text-right">Egzamin (%)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="classification-exams-body" class="divide-y divide-slate-200 text-sm">
+                                <tr><td colspan="5" class="py-8 px-4 text-center text-slate-400">Wybierz wydział i przedmiot.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================================= -->
+            <!-- ZAKŁADKA 3: STUDENCI (TYLKO ADMINISTRATOR)                -->
             <!-- ========================================================= -->
             <section id="tab-students" class="hidden space-y-6">
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -478,7 +535,7 @@
             </section>
 
             <!-- ========================================================= -->
-            <!-- ZAKŁADKA 3: PRZEDMIOTY I WYDZIAŁY (TYLKO ADMINISTRATOR)   -->
+            <!-- ZAKŁADKA 4: PRZEDMIOTY I WYDZIAŁY (TYLKO ADMINISTRATOR)   -->
             <!-- ========================================================= -->
             <section id="tab-subjects" class="hidden space-y-6">
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -567,7 +624,7 @@
             </section>
 
             <!-- ========================================================= -->
-            <!-- ZAKŁADKA 4: WYKŁADOWCY I KONTA (TYLKO ADMINISTRATOR)      -->
+            <!-- ZAKŁADKA 5: WYKŁADOWCY I KONTA (TYLKO ADMINISTRATOR)      -->
             <!-- ========================================================= -->
             <section id="tab-users" class="hidden space-y-6">
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -755,6 +812,7 @@
             subjects: [],           // Przedmioty { id, name, facultyId, lecturerUid }
             gradeColumns: [],       // Kolumny ocen dla wybranego przedmiotu { id, subjectId, type, weight, description, createdByUid, createdByName, createdAt }
             grades: {},             // Mapa ocen: { [studentId]: { [columnId]: number } }
+            classificationExams: {}, // Decyzje i wyniki egzaminów: { [subjectId]: { [studentId]: { status, score } } }
             selectedFacultyId: '',
             selectedSubjectId: '',
             unsubscribers: []       // Subskrypcje onSnapshot do czyszczenia przy wylogowaniu
@@ -1057,6 +1115,7 @@
                 renderFacultiesList();
                 renderStudentsTable();
                 renderSubjectsTable();
+                renderClassificationExams();
             }, (err) => console.error("Błąd subskrypcji faculties:", err));
 
             // 3. Studenci
@@ -1065,6 +1124,7 @@
                 state.students.sort((a, b) => (a.lastName || '').localeCompare(b.lastName || '', 'pl'));
                 renderStudentsTable();
                 renderGradebookTable();
+                renderClassificationExams();
             }, (err) => console.error("Błąd subskrypcji students:", err));
 
             // 4. Przedmioty
@@ -1072,8 +1132,10 @@
                 state.subjects = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                 state.subjects.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'pl'));
                 populateGradebookSubjectSelect();
+                populateClassificationSubjectSelect();
                 renderSubjectsTable();
                 updateSubjectHeaderInfo();
+                renderClassificationExams();
             }, (err) => console.error("Błąd subskrypcji subjects:", err));
 
             // 5. Kolumny ocen (pobieramy wszystkie i filtrujemy po wybranym przedmiocie w pamięci)
@@ -1081,6 +1143,7 @@
                 state.gradeColumns = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                 state.gradeColumns.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
                 renderGradebookTable();
+                renderClassificationExams();
             }, (err) => console.error("Błąd subskrypcji gradeColumns:", err));
 
             // 6. Oceny studentów (dokumenty w kolekcji 'grades' o ID = `${subjectId}_${studentId}`)
@@ -1095,9 +1158,23 @@
                 });
                 state.grades = gradesMap;
                 renderGradebookTable();
+                renderClassificationExams();
             }, (err) => console.error("Błąd subskrypcji grades:", err));
 
-            state.unsubscribers.push(unsubUsers, unsubFaculties, unsubStudents, unsubSubjects, unsubCols, unsubGrades);
+            const unsubClassificationExams = onSnapshot(getColRef('classificationExams'), (snap) => {
+                const examsMap = {};
+                snap.docs.forEach(d => {
+                    const data = d.data();
+                    if (!data.subjectId || !data.studentId) return;
+                    if (!examsMap[data.subjectId]) examsMap[data.subjectId] = {};
+                    examsMap[data.subjectId][data.studentId] = data;
+                });
+                state.classificationExams = examsMap;
+                renderClassificationExams();
+                renderGradebookTable();
+            }, (err) => console.error("Błąd subskrypcji classificationExams:", err));
+
+            state.unsubscribers.push(unsubUsers, unsubFaculties, unsubStudents, unsubSubjects, unsubCols, unsubGrades, unsubClassificationExams);
         }
 
         // =========================================================================
@@ -1109,7 +1186,7 @@
                 return;
             }
 
-            const tabs = ['gradebook', 'students', 'subjects', 'users'];
+            const tabs = ['gradebook', 'classification-exams', 'students', 'subjects', 'users'];
             tabs.forEach(t => {
                 const section = document.getElementById(`tab-${t}`);
                 const btn = document.getElementById(`nav-${t}`);
@@ -1160,6 +1237,7 @@
         function populateFacultySelects() {
             const selects = [
                 { id: 'select-faculty', placeholder: '-- Wybierz wydział --', keepValue: true },
+                { id: 'classification-faculty', placeholder: '-- Wybierz wydział --', keepValue: true },
                 { id: 'stu-faculty', placeholder: '-- Wybierz wydział --', keepValue: true },
                 { id: 'sub-faculty', placeholder: '-- Wybierz wydział --', keepValue: true },
                 { id: 'filter-students-faculty', placeholder: 'Wszystkie wydziały', allValue: 'ALL', keepValue: true }
@@ -1188,6 +1266,7 @@
                 mainFacEl.value = state.selectedFacultyId;
                 populateGradebookSubjectSelect();
             }
+            populateClassificationSubjectSelect();
         }
 
         window.onFacultyChange = () => {
@@ -1241,6 +1320,44 @@
             renderGradebookTable();
         };
 
+        window.onClassificationFacultyChange = () => {
+            populateClassificationSubjectSelect();
+            renderClassificationExams();
+        };
+
+        function populateClassificationSubjectSelect() {
+            const facultySelect = document.getElementById('classification-faculty');
+            const subjectSelect = document.getElementById('classification-subject');
+            if (!facultySelect || !subjectSelect) return;
+
+            const previousSubjectId = subjectSelect.value;
+            const facultyId = facultySelect.value;
+            subjectSelect.innerHTML = '';
+            if (!facultyId) {
+                subjectSelect.innerHTML = '<option value="">-- Najpierw wybierz wydział --</option>';
+                subjectSelect.disabled = true;
+                return;
+            }
+
+            const subjects = state.subjects.filter(subject => subject.facultyId === facultyId);
+            subjectSelect.disabled = subjects.length === 0;
+            if (subjects.length === 0) {
+                subjectSelect.innerHTML = '<option value="">-- Brak przedmiotów na tym wydziale --</option>';
+                return;
+            }
+
+            subjectSelect.innerHTML = '<option value="">-- Wybierz przedmiot --</option>';
+            subjects.forEach(subject => {
+                const option = document.createElement('option');
+                option.value = subject.id;
+                option.textContent = subject.name;
+                subjectSelect.appendChild(option);
+            });
+            if (subjects.some(subject => subject.id === previousSubjectId)) {
+                subjectSelect.value = previousSubjectId;
+            }
+        }
+
         function updateSubjectHeaderInfo() {
             const subject = getSelectedSubject();
             const toolbar = document.getElementById('subject-toolbar');
@@ -1276,6 +1393,163 @@
                 addColBtn.classList.add('hidden');
             }
         }
+
+        function getWeightedAverage(studentScores, columns) {
+            let weightedSum = 0;
+            let totalWeight = 0;
+            columns.forEach(column => {
+                const score = studentScores[column.id];
+                if (score === undefined || score === null || score === '') return;
+                const numericScore = Number(score);
+                if (!Number.isFinite(numericScore)) return;
+                const weight = Number(column.weight) || 1;
+                weightedSum += numericScore * weight;
+                totalWeight += weight;
+            });
+            return totalWeight > 0 ? weightedSum / totalWeight : null;
+        }
+
+        window.renderClassificationExams = () => {
+            const tbody = document.getElementById('classification-exams-body');
+            const facultyId = document.getElementById('classification-faculty')?.value;
+            const subjectId = document.getElementById('classification-subject')?.value;
+            if (!tbody) return;
+            if (!facultyId || !subjectId) {
+                tbody.innerHTML = '<tr><td colspan="5" class="py-8 px-4 text-center text-slate-400">Wybierz wydział i przedmiot.</td></tr>';
+                return;
+            }
+
+            const subject = state.subjects.find(item => item.id === subjectId && item.facultyId === facultyId);
+            if (!subject) {
+                tbody.innerHTML = '<tr><td colspan="5" class="py-8 px-4 text-center text-slate-400">Nie znaleziono przedmiotu dla wybranego wydziału.</td></tr>';
+                return;
+            }
+
+            const columns = state.gradeColumns.filter(column => column.subjectId === subject.id);
+            const grades = state.grades[subject.id] || {};
+            const exams = state.classificationExams[subject.id] || {};
+            const eligibleStudents = state.students
+                .filter(student => student.facultyId === facultyId)
+                .map(student => ({ student, average: getWeightedAverage(grades[student.id] || {}, columns) }))
+                .filter(item => item.average !== null && item.average < 50);
+
+            if (eligibleStudents.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="py-8 px-4 text-center text-slate-500">Brak studentów ze średnią poniżej 50% dla tego przedmiotu.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = eligibleStudents.map(({ student, average }) => {
+                const exam = exams[student.id];
+                const status = exam?.status || '';
+                let statusHtml = '<span class="text-slate-500">Wybierz decyzję</span>';
+                let decisionHtml = '';
+                let scoreHtml = '<span class="text-slate-400">—</span>';
+
+                if (status === 'awaiting') {
+                    statusHtml = '<span class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800"><i class="ph ph-clock"></i>Oczekuje na egzamin</span>';
+                    scoreHtml = `
+                        <div class="flex items-center justify-end gap-2">
+                            <input id="classification-score-${escapeHtml(student.id)}" type="number" min="0" max="100" step="0.1" inputmode="decimal" aria-label="Wynik egzaminu ${escapeHtml(student.firstName)} ${escapeHtml(student.lastName)}" class="w-24 rounded-lg border border-slate-300 px-2 py-1.5 text-right text-sm focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600">
+                            <button onclick="saveClassificationExamScore('${escapeHtml(subject.id)}', '${escapeHtml(student.id)}')" class="rounded-lg bg-indigo-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-800">Zapisz</button>
+                        </div>`;
+                } else if (status === 'failed') {
+                    statusHtml = '<span class="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-800"><i class="ph ph-x-circle"></i>Nie zalicza semestru</span>';
+                } else if (status === 'passed' || status === 'exam-failed') {
+                    const passed = status === 'passed';
+                    statusHtml = passed
+                        ? '<span class="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800"><i class="ph ph-check-circle"></i>Zaliczył egzamin</span>'
+                        : '<span class="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-800"><i class="ph ph-x-circle"></i>Nie zaliczył egzaminu</span>';
+                    scoreHtml = `<span class="font-semibold ${passed ? 'text-emerald-700' : 'text-red-700'}">${Number(exam.score).toFixed(1)}%</span>`;
+                }
+
+                if (!status) {
+                    decisionHtml = `
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="setClassificationExamDecision('${escapeHtml(subject.id)}', '${escapeHtml(student.id)}', 'awaiting')" class="rounded-lg bg-indigo-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-800">Tak, przystąpi</button>
+                            <button onclick="setClassificationExamDecision('${escapeHtml(subject.id)}', '${escapeHtml(student.id)}', 'failed')" class="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50">Nie, nie zalicza</button>
+                        </div>`;
+                }
+
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-600">${escapeHtml(student.indexNumber)}</td>
+                        <td class="whitespace-nowrap px-4 py-3 font-medium text-slate-900">${escapeHtml(student.lastName)} ${escapeHtml(student.firstName)}</td>
+                        <td class="px-4 py-3 text-center font-semibold text-red-700">${average.toFixed(1)}%</td>
+                        <td class="px-4 py-3">${status ? statusHtml : decisionHtml}</td>
+                        <td class="px-4 py-3 text-right">${scoreHtml}</td>
+                    </tr>`;
+            }).join('');
+        };
+
+        window.setClassificationExamDecision = async (subjectId, studentId, status) => {
+            if (!isAdmin() || !['awaiting', 'failed'].includes(status)) {
+                showToast("Brak uprawnień lub nieprawidłowa decyzja.", "error");
+                return;
+            }
+            const student = state.students.find(item => item.id === studentId);
+            const subject = state.subjects.find(item => item.id === subjectId);
+            if (!student || !subject || student.facultyId !== subject.facultyId) {
+                showToast("Nie znaleziono studenta lub przedmiotu.", "error");
+                return;
+            }
+            const average = getWeightedAverage(
+                state.grades[subjectId]?.[studentId] || {},
+                state.gradeColumns.filter(column => column.subjectId === subjectId)
+            );
+            if (average === null || average >= 50) {
+                showToast("Student nie spełnia już kryterium średniej poniżej 50%.", "warning");
+                return;
+            }
+
+            try {
+                await setDoc(getDocRef('classificationExams', `${subjectId}_${studentId}`), {
+                    subjectId,
+                    studentId,
+                    status,
+                    score: null,
+                    updatedAt: new Date().toISOString(),
+                    updatedByUid: state.currentUser.uid
+                });
+                showToast(status === 'awaiting' ? "Student oczekuje na egzamin klasyfikacyjny." : "Zapisano decyzję o niezaliczeniu semestru.", "success");
+            } catch (err) {
+                console.error(err);
+                showToast("Nie udało się zapisać decyzji egzaminacyjnej.", "error");
+            }
+        };
+
+        window.saveClassificationExamScore = async (subjectId, studentId) => {
+            if (!isAdmin()) {
+                showToast("Brak uprawnień do wpisania wyniku egzaminu.", "error");
+                return;
+            }
+            const exam = state.classificationExams[subjectId]?.[studentId];
+            const input = document.getElementById(`classification-score-${studentId}`);
+            const rawScore = input?.value.trim();
+            const numericScore = rawScore === '' || rawScore === undefined ? NaN : Number(rawScore);
+            if (!exam || exam.status !== 'awaiting') {
+                showToast("Student nie oczekuje na egzamin klasyfikacyjny.", "warning");
+                return;
+            }
+            if (!Number.isFinite(numericScore) || numericScore < 0 || numericScore > 100) {
+                showToast("Wpisz wynik egzaminu od 0 do 100%.", "warning");
+                input?.focus();
+                return;
+            }
+
+            try {
+                const status = numericScore >= 50 ? 'passed' : 'exam-failed';
+                await updateDoc(getDocRef('classificationExams', `${subjectId}_${studentId}`), {
+                    score: numericScore,
+                    status,
+                    updatedAt: new Date().toISOString(),
+                    updatedByUid: state.currentUser.uid
+                });
+                showToast(status === 'passed' ? "Egzamin zaliczony — student zaliczył przedmiot." : "Egzamin niezaliczony — student nie zaliczył przedmiotu.", status === 'passed' ? "success" : "warning");
+            } catch (err) {
+                console.error(err);
+                showToast("Nie udało się zapisać wyniku egzaminu.", "error");
+            }
+        };
 
         // =========================================================================
         // 8. RENDEROWANIE TABELI DZIENNIKA OCEN + OBLICZANIE ŚREDNIEJ WAŻONEJ
@@ -1373,8 +1647,6 @@
             let tbodyHtml = '';
             facultyStudents.forEach(student => {
                 const studentScores = subjectGrades[student.id] || {};
-                let weightedSum = 0;
-                let totalWeight = 0;
 
                 let cellsHtml = '';
                 subjectColumns.forEach(col => {
@@ -1382,12 +1654,6 @@
                     const hasVal = rawVal !== undefined && rawVal !== null && rawVal !== '';
                     const numVal = hasVal ? Number(rawVal) : null;
                     const editable = canEditColumn(col, subject);
-
-                    if (numVal !== null && !isNaN(numVal)) {
-                        const weight = Number(col.weight) || 1;
-                        weightedSum += numVal * weight;
-                        totalWeight += weight;
-                    }
 
                     // Kolorowanie komórki w zależności od wyniku (<50% czerwony, >=50% zielony)
                     let inputColorClass = 'border-slate-200 bg-white text-slate-900';
@@ -1429,9 +1695,9 @@
                 let avgDisplay = '—';
                 let avgClass = 'text-slate-400 font-normal';
                 let statusBadge = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-500">Brak ocen</span>`;
+                const avg = getWeightedAverage(studentScores, subjectColumns);
 
-                if (totalWeight > 0) {
-                    const avg = weightedSum / totalWeight;
+                if (avg !== null) {
                     avgDisplay = `${avg.toFixed(1)}%`;
                     if (avg >= 50) {
                         avgClass = 'text-emerald-700 font-bold';
@@ -1440,6 +1706,17 @@
                         avgClass = 'text-red-700 font-bold';
                         statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800"><i class="ph ph-x-circle"></i>NIEZALICZONO</span>`;
                     }
+                }
+
+                const classificationExam = avg !== null && avg < 50
+                    ? state.classificationExams[subject.id]?.[student.id]
+                    : null;
+                if (classificationExam?.status === 'passed') {
+                    statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800"><i class="ph ph-check-circle"></i>ZALICZONO EGZAMINEM</span>`;
+                } else if (classificationExam?.status === 'awaiting') {
+                    statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800"><i class="ph ph-clock"></i>OCZEKUJE NA EGZAMIN</span>`;
+                } else if (classificationExam?.status === 'failed' || classificationExam?.status === 'exam-failed') {
+                    statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800"><i class="ph ph-x-circle"></i>NIEZALICZONO</span>`;
                 }
 
                 tbodyHtml += `
