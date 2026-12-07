@@ -279,7 +279,7 @@
                             <i class="ph ph-student"></i>
                             <span>Studenci</span>
                         </button>
-                        <button onclick="switchMainTab('classification-exams')" id="nav-classification-exams" class="nav-tab-btn admin-only hidden px-3 py-1.5 rounded-md text-sm font-medium text-indigo-200 hover:text-white hover:bg-indigo-800/60 flex items-center gap-1.5 whitespace-nowrap transition">
+                        <button onclick="switchMainTab('classification-exams')" id="nav-classification-exams" class="nav-tab-btn hidden px-3 py-1.5 rounded-md text-sm font-medium text-indigo-200 hover:text-white hover:bg-indigo-800/60 flex items-center gap-1.5 whitespace-nowrap transition">
                             <i class="ph ph-exam"></i>
                             <span>Egzaminy klasyfikacyjne</span>
                         </button>
@@ -1085,6 +1085,7 @@
                     el.classList.add('hidden');
                 }
             });
+            updateClassificationExamAccess();
 
             // Reset do zakładki Dziennik Ocen
             switchMainTab('gradebook');
@@ -1135,6 +1136,7 @@
                 populateClassificationSubjectSelect();
                 renderSubjectsTable();
                 updateSubjectHeaderInfo();
+                updateClassificationExamAccess();
                 renderClassificationExams();
             }, (err) => console.error("Błąd subskrypcji subjects:", err));
 
@@ -1181,8 +1183,12 @@
         // 6. NAWIGACJA MIĘDZY ZAKŁADKAMI
         // =========================================================================
         window.switchMainTab = (tabName) => {
-            if (tabName !== 'gradebook' && state.userProfile?.role !== 'admin') {
+            if (tabName !== 'gradebook' && tabName !== 'classification-exams' && !isAdmin()) {
                 showToast("Brak uprawnień administratora.", "error");
+                return;
+            }
+            if (tabName === 'classification-exams' && !canAccessClassificationExams()) {
+                showToast("Brak przypisanych przedmiotów do obsługi egzaminów klasyfikacyjnych.", "error");
                 return;
             }
 
@@ -1196,11 +1202,12 @@
                 } else {
                     section.classList.add('hidden');
                     btn.className = 'nav-tab-btn px-3 py-1.5 rounded-md text-sm font-medium text-indigo-200 hover:text-white hover:bg-indigo-800/60 flex items-center gap-1.5 whitespace-nowrap transition';
-                    if (t !== 'gradebook' && state.userProfile?.role !== 'admin') {
+                    if (t !== 'gradebook' && t !== 'classification-exams' && !isAdmin()) {
                         btn.classList.add('hidden');
                     }
                 }
             });
+            updateClassificationExamAccess();
         };
 
         // =========================================================================
@@ -1208,6 +1215,22 @@
         // =========================================================================
         function isAdmin() {
             return state.userProfile?.role === 'admin';
+        }
+
+        function canManageClassificationExam(subject) {
+            return Boolean(subject && (isAdmin() || isSubjectOwner(subject)));
+        }
+
+        function canAccessClassificationExams() {
+            return isAdmin() || state.subjects.some(subject => isSubjectOwner(subject));
+        }
+
+        function updateClassificationExamAccess() {
+            const navButton = document.getElementById('nav-classification-exams');
+            if (!navButton) return;
+            navButton.classList.toggle('hidden', !canAccessClassificationExams());
+            const facultySelect = document.getElementById('classification-faculty');
+            if (facultySelect) populateFacultySelects();
         }
 
         function getSelectedSubject() {
@@ -1248,7 +1271,12 @@
                 if (!el) return;
                 const prev = el.value;
                 el.innerHTML = `<option value="${cfg.allValue || ''}">${cfg.placeholder}</option>`;
-                state.faculties.forEach(f => {
+                const classificationFacultyIds = cfg.id === 'classification-faculty' && !isAdmin()
+                    ? new Set(state.subjects.filter(subject => isSubjectOwner(subject)).map(subject => subject.facultyId))
+                    : null;
+                state.faculties
+                    .filter(faculty => !classificationFacultyIds || classificationFacultyIds.has(faculty.id))
+                    .forEach(f => {
                     const opt = document.createElement('option');
                     opt.value = f.id;
                     opt.textContent = `${f.code ? '[' + f.code + '] ' : ''}${f.name}`;
@@ -1339,7 +1367,9 @@
                 return;
             }
 
-            const subjects = state.subjects.filter(subject => subject.facultyId === facultyId);
+            const subjects = state.subjects.filter(subject =>
+                subject.facultyId === facultyId && (isAdmin() || isSubjectOwner(subject))
+            );
             subjectSelect.disabled = subjects.length === 0;
             if (subjects.length === 0) {
                 subjectSelect.innerHTML = '<option value="">-- Brak przedmiotów na tym wydziale --</option>';
@@ -1420,7 +1450,7 @@
             }
 
             const subject = state.subjects.find(item => item.id === subjectId && item.facultyId === facultyId);
-            if (!subject) {
+            if (!subject || !canManageClassificationExam(subject)) {
                 tbody.innerHTML = '<tr><td colspan="5" class="py-8 px-4 text-center text-slate-400">Nie znaleziono przedmiotu dla wybranego wydziału.</td></tr>';
                 return;
             }
@@ -1482,12 +1512,12 @@
         };
 
         window.setClassificationExamDecision = async (subjectId, studentId, status) => {
-            if (!isAdmin() || !['awaiting', 'failed'].includes(status)) {
+            const subject = state.subjects.find(item => item.id === subjectId);
+            if (!canManageClassificationExam(subject) || !['awaiting', 'failed'].includes(status)) {
                 showToast("Brak uprawnień lub nieprawidłowa decyzja.", "error");
                 return;
             }
             const student = state.students.find(item => item.id === studentId);
-            const subject = state.subjects.find(item => item.id === subjectId);
             if (!student || !subject || student.facultyId !== subject.facultyId) {
                 showToast("Nie znaleziono studenta lub przedmiotu.", "error");
                 return;
@@ -1518,7 +1548,9 @@
         };
 
         window.saveClassificationExamScore = async (subjectId, studentId) => {
-            if (!isAdmin()) {
+            const subject = state.subjects.find(item => item.id === subjectId);
+            const student = state.students.find(item => item.id === studentId);
+            if (!canManageClassificationExam(subject) || !student || student.facultyId !== subject.facultyId) {
                 showToast("Brak uprawnień do wpisania wyniku egzaminu.", "error");
                 return;
             }
