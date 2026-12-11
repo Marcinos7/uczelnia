@@ -79,32 +79,6 @@
         .custom-scrollbar::-webkit-scrollbar-thumb:hover {
             background: #94a3b8;
         }
-        @media print {
-            body.printing-students * {
-                visibility: hidden !important;
-            }
-            body.printing-students #students-list-panel,
-            body.printing-students #students-list-panel * {
-                visibility: visible !important;
-            }
-            body.printing-students #students-list-panel {
-                position: absolute !important;
-                inset: 0 auto auto 0 !important;
-                width: 100% !important;
-                border: 0 !important;
-                box-shadow: none !important;
-                overflow: visible !important;
-            }
-            body.printing-students #students-list-panel .overflow-x-auto {
-                overflow: visible !important;
-            }
-            body.printing-students #students-list-panel .print-hide {
-                display: none !important;
-            }
-            body.printing-students #students-print-heading {
-                display: block !important;
-            }
-        }
     </style>
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
@@ -2121,19 +2095,61 @@
                 return;
             }
 
-            switchMainTab('students');
-            renderStudentsTable();
             const facultySelect = document.getElementById('filter-students-faculty');
-            const facultyTitle = facultySelect?.value === 'ALL'
+            const selectedFacultyId = facultySelect?.value || 'ALL';
+            const ownedFacultyIds = isAdmin()
+                ? null
+                : new Set(state.subjects.filter(subject => isSubjectOwner(subject)).map(subject => subject.facultyId));
+            const students = state.students
+                .filter(student => isAdmin() || ownedFacultyIds.has(student.facultyId))
+                .filter(student => selectedFacultyId === 'ALL' || student.facultyId === selectedFacultyId)
+                .sort((a, b) => (a.lastName || '').localeCompare(b.lastName || '', 'pl'));
+            const facultyTitle = selectedFacultyId === 'ALL'
                 ? (isAdmin() ? 'Wszystkie wydziały' : 'Moje wydziały')
                 : facultySelect?.selectedOptions[0]?.textContent || 'Wydział';
-            const title = document.getElementById('students-print-heading');
-            title.textContent = `Lista studentów — ${facultyTitle} — ${new Date().toLocaleDateString('pl-PL')}`;
+            const printTitle = `Lista studentów — ${facultyTitle}`;
+            const rows = students.map(student => {
+                const faculty = state.faculties.find(item => item.id === student.facultyId);
+                const facultyName = faculty
+                    ? `${faculty.code ? `[${faculty.code}] ` : ''}${faculty.name}`
+                    : 'Nieprzypisany';
+                return `<tr><td>${escapeHtml(student.indexNumber)}</td><td>${escapeHtml(student.lastName)} ${escapeHtml(student.firstName)}</td><td>${escapeHtml(facultyName)}</td></tr>`;
+            }).join('');
+            const printWindow = window.open('', '_blank');
+            if (!printWindow) {
+                showToast("Przeglądarka zablokowała okno wydruku. Zezwól na wyskakujące okna i spróbuj ponownie.", "error");
+                return;
+            }
 
-            const cleanup = () => document.body.classList.remove('printing-students');
-            window.addEventListener('afterprint', cleanup, { once: true });
-            document.body.classList.add('printing-students');
-            window.print();
+            printWindow.document.open();
+            printWindow.document.write(`<!doctype html>
+                <html lang="pl">
+                <head>
+                    <meta charset="UTF-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                    <title>${escapeHtml(printTitle)}</title>
+                    <style>
+                        body { color: #0f172a; font: 14px Arial, sans-serif; margin: 24px; }
+                        h1 { font-size: 20px; margin: 0 0 6px; }
+                        p { color: #475569; font-size: 12px; margin: 0 0 18px; }
+                        table { border-collapse: collapse; width: 100%; }
+                        th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
+                        th { background: #f1f5f9; font-size: 11px; text-transform: uppercase; }
+                        @media print { body { margin: 12mm; } tr { break-inside: avoid; } }
+                    </style>
+                </head>
+                <body>
+                    <h1>${escapeHtml(printTitle)}</h1>
+                    <p>Data wydruku: ${new Date().toLocaleDateString('pl-PL')} · Liczba studentów: ${students.length}</p>
+                    <table>
+                        <thead><tr><th>Nr indeksu</th><th>Imię i nazwisko</th><th>Wydział</th></tr></thead>
+                        <tbody>${rows || '<tr><td colspan="3">Brak studentów na liście.</td></tr>'}</tbody>
+                    </table>
+                </body>
+                </html>`);
+            printWindow.document.close();
+            printWindow.focus();
+            printWindow.requestAnimationFrame(() => printWindow.print());
         };
 
         window.openEditStudentModal = (studentId) => {
