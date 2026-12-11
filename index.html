@@ -459,28 +459,36 @@
                         </div>
                     </div>
                 </div>
-                <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-                    <div class="p-4 sm:p-5 border-b border-slate-100">
-                        <h3 class="text-sm font-semibold text-slate-900">Oceny końcowe studentów</h3>
-                        <p class="text-xs text-slate-500 mt-1">Skala: 5,0 · 4,5 · 4,0 · 3,5 · 3,0 · 2,0. Ocena jest zapisywana po kliknięciu „Zapisz”.</p>
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+                        <div class="p-4 border-b border-slate-100">
+                            <h3 class="text-sm font-semibold text-slate-900">Lista studentów</h3>
+                            <p class="text-xs text-slate-500 mt-1">Wybierz ocenę z klawiatury — system przejdzie do kolejnej osoby.</p>
+                        </div>
+                        <div id="semester-students-list" class="divide-y divide-slate-100 max-h-[34rem] overflow-y-auto">
+                            <p class="p-6 text-center text-sm text-slate-400">Wybierz wydział i przedmiot.</p>
+                        </div>
                     </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse">
-                            <thead>
-                                <tr class="bg-slate-50 border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500">
-                                    <th class="py-3 px-4 font-semibold">Nr indeksu</th>
-                                    <th class="py-3 px-4 font-semibold">Student</th>
-                                    <th class="py-3 px-4 font-semibold text-center">Średnia bieżąca</th>
-                                    <th class="py-3 px-4 font-semibold">Egzamin klasyfikacyjny</th>
-                                    <th class="py-3 px-4 font-semibold">Ocena semestralna</th>
-                                    <th class="py-3 px-4 font-semibold text-right">Akcja</th>
-                                </tr>
-                            </thead>
-                            <tbody id="semester-grades-body" class="divide-y divide-slate-200 text-sm">
-                                <tr><td colspan="6" class="py-8 px-4 text-center text-slate-400">Wybierz wydział i przedmiot.</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
+                    <aside class="lg:col-span-5 self-start lg:sticky lg:top-28 bg-white rounded-xl border border-slate-200 shadow-2xs p-5">
+                        <div id="semester-current-student" class="min-h-28">
+                            <p class="text-sm text-slate-400">Wybierz wydział i przedmiot, aby rozpocząć wystawianie ocen.</p>
+                        </div>
+                        <div id="semester-grade-keypad" class="mt-4 grid grid-cols-3 gap-2">
+                            <button type="button" disabled class="rounded-xl border border-slate-200 bg-slate-50 py-4 text-lg font-bold text-slate-300">5,0</button>
+                            <button type="button" disabled class="rounded-xl border border-slate-200 bg-slate-50 py-4 text-lg font-bold text-slate-300">4,5</button>
+                            <button type="button" disabled class="rounded-xl border border-slate-200 bg-slate-50 py-4 text-lg font-bold text-slate-300">4,0</button>
+                            <button type="button" disabled class="rounded-xl border border-slate-200 bg-slate-50 py-4 text-lg font-bold text-slate-300">3,5</button>
+                            <button type="button" disabled class="rounded-xl border border-slate-200 bg-slate-50 py-4 text-lg font-bold text-slate-300">3,0</button>
+                            <button type="button" disabled class="rounded-xl border border-red-100 bg-red-50 py-4 text-lg font-bold text-red-300">2,0</button>
+                        </div>
+                        <div id="semester-grade-note" class="mt-3 min-h-5 text-xs text-slate-500">Skala ocen: 5,0 · 4,5 · 4,0 · 3,5 · 3,0 · 2,0</div>
+                    </aside>
+                </div>
+                <div class="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/95 p-4 shadow-lg backdrop-blur">
+                    <p id="semester-pending-count" class="text-sm text-slate-600">Nie wybrano jeszcze ocen.</p>
+                    <button id="save-semester-grades-btn" type="button" onclick="saveSemesterGrades()" disabled class="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:bg-slate-300">
+                        <i class="ph ph-floppy-disk"></i><span>Zapisz oceny semestralne</span>
+                    </button>
                 </div>
             </section>
 
@@ -887,6 +895,9 @@
             grades: {},             // Mapa ocen: { [studentId]: { [columnId]: number } }
             classificationExams: {}, // Decyzje i wyniki egzaminów: { [subjectId]: { [studentId]: { status, score } } }
             semesterGrades: {},    // Oceny końcowe: { [subjectId]: { [studentId]: { grade, ... } } }
+            semesterGradeDrafts: {}, // Niezapisane oceny semestralne w bieżącej sesji
+            selectedSemesterStudentId: '',
+            selectedSemesterSubjectId: '',
             selectedFacultyId: '',
             selectedSubjectId: '',
             unsubscribers: []       // Subskrypcje onSnapshot do czyszczenia przy wylogowaniu
@@ -1629,148 +1640,260 @@
             return totalWeight > 0 ? weightedSum / totalWeight : null;
         }
 
+        function getSemesterStudentDetails(student, subjectId, columns) {
+            const average = getWeightedAverage(state.grades[subjectId]?.[student.id] || {}, columns);
+            const exam = state.classificationExams[subjectId]?.[student.id];
+            const hasCompletedExam = exam?.status === 'passed' || exam?.status === 'exam-failed';
+            const examPending = exam?.status === 'awaiting' && average !== null && average < 50;
+            return { average, exam, hasCompletedExam, examPending, canGrade: (average !== null || hasCompletedExam) && !examPending };
+        }
+
         window.renderSemesterGrades = () => {
-            const tbody = document.getElementById('semester-grades-body');
+            const list = document.getElementById('semester-students-list');
+            const currentPanel = document.getElementById('semester-current-student');
+            const keypad = document.getElementById('semester-grade-keypad');
+            const gradeNote = document.getElementById('semester-grade-note');
+            const pendingCount = document.getElementById('semester-pending-count');
+            const saveButton = document.getElementById('save-semester-grades-btn');
             const facultyId = document.getElementById('semester-faculty')?.value;
             const subjectId = document.getElementById('semester-subject')?.value;
-            if (!tbody) return;
+            if (!list || !currentPanel || !keypad || !pendingCount || !saveButton) return;
+
             if (!facultyId || !subjectId) {
-                tbody.innerHTML = '<tr><td colspan="6" class="py-8 px-4 text-center text-slate-400">Wybierz wydział i przedmiot.</td></tr>';
+                state.selectedSemesterSubjectId = '';
+                state.selectedSemesterStudentId = '';
+                list.innerHTML = '<p class="p-6 text-center text-sm text-slate-400">Wybierz wydział i przedmiot.</p>';
+                currentPanel.innerHTML = '<p class="text-sm text-slate-400">Wybierz wydział i przedmiot, aby rozpocząć wystawianie ocen.</p>';
+                gradeNote.textContent = 'Skala ocen: 5,0 · 4,5 · 4,0 · 3,5 · 3,0 · 2,0';
+                keypad.innerHTML = renderSemesterKeypad('', false);
+                pendingCount.textContent = 'Nie wybrano jeszcze ocen.';
+                saveButton.disabled = true;
                 return;
             }
 
             const subject = state.subjects.find(item => item.id === subjectId && item.facultyId === facultyId);
             if (!subject || !canManageClassificationExam(subject)) {
-                tbody.innerHTML = '<tr><td colspan="6" class="py-8 px-4 text-center text-slate-400">Nie masz uprawnień do wystawiania ocen z tego przedmiotu.</td></tr>';
+                list.innerHTML = '<p class="p-6 text-center text-sm text-slate-400">Nie masz uprawnień do tego przedmiotu.</p>';
+                currentPanel.innerHTML = '<p class="text-sm text-red-600">Nie masz uprawnień do wystawiania ocen z tego przedmiotu.</p>';
+                keypad.innerHTML = renderSemesterKeypad('', false);
+                pendingCount.textContent = 'Nie wybrano jeszcze ocen.';
+                saveButton.disabled = true;
                 return;
             }
 
+            if (state.selectedSemesterSubjectId !== subjectId) {
+                state.selectedSemesterSubjectId = subjectId;
+                state.selectedSemesterStudentId = '';
+            }
+            if (!state.semesterGradeDrafts[subjectId]) state.semesterGradeDrafts[subjectId] = {};
+            const drafts = state.semesterGradeDrafts[subjectId];
             const columns = state.gradeColumns.filter(column => column.subjectId === subject.id);
-            const subjectGrades = state.grades[subject.id] || {};
-            const subjectExams = state.classificationExams[subject.id] || {};
-            const savedGrades = state.semesterGrades[subject.id] || {};
             const students = state.students
                 .filter(student => student.facultyId === facultyId)
                 .sort((a, b) => (a.lastName || '').localeCompare(b.lastName || '', 'pl'));
 
             if (students.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" class="py-8 px-4 text-center text-slate-500">Brak studentów przypisanych do tego wydziału.</td></tr>';
+                list.innerHTML = '<p class="p-6 text-center text-sm text-slate-400">Brak studentów przypisanych do tego wydziału.</p>';
+                currentPanel.innerHTML = '<p class="text-sm text-slate-400">Brak studentów do ocenienia.</p>';
+                keypad.innerHTML = renderSemesterKeypad('', false);
+                pendingCount.textContent = 'Nie wybrano jeszcze ocen.';
+                saveButton.disabled = true;
                 return;
             }
 
-            const gradeOptions = [
-                ['5.0', '5,0 — bardzo dobry'],
-                ['4.5', '4,5 — dobry plus'],
-                ['4.0', '4,0 — dobry'],
-                ['3.5', '3,5 — dostateczny plus'],
-                ['3.0', '3,0 — dostateczny'],
-                ['2.0', '2,0 — niedostateczny']
-            ];
+            let selectedStudent = students.find(student => student.id === state.selectedSemesterStudentId);
+            if (!selectedStudent || !getSemesterStudentDetails(selectedStudent, subjectId, columns).canGrade) {
+                selectedStudent = students.find(student => getSemesterStudentDetails(student, subjectId, columns).canGrade && !drafts[student.id]) ||
+                    students.find(student => getSemesterStudentDetails(student, subjectId, columns).canGrade);
+                state.selectedSemesterStudentId = selectedStudent?.id || '';
+            }
 
-            tbody.innerHTML = students.map(student => {
-                const average = getWeightedAverage(subjectGrades[student.id] || {}, columns);
-                const exam = subjectExams[student.id];
-                const hasCompletedExam = exam?.status === 'passed' || exam?.status === 'exam-failed';
-                const examPending = exam?.status === 'awaiting' && average !== null && average < 50;
-                const savedRecord = savedGrades[student.id];
-                const savedGrade = savedRecord?.grade;
-                const savedExamChanged = hasCompletedExam && (
-                    savedRecord?.classificationExamStatus !== exam.status ||
-                    Number(savedRecord?.classificationExamScore) !== Number(exam.score)
+            list.innerHTML = students.map(student => {
+                const details = getSemesterStudentDetails(student, subjectId, columns);
+                const draftGrade = drafts[student.id];
+                const savedGrade = state.semesterGrades[subjectId]?.[student.id]?.grade;
+                const isSelected = student.id === state.selectedSemesterStudentId;
+                const averageText = details.average === null ? 'Brak średniej' : `${details.average.toFixed(1)}%`;
+                const statusText = draftGrade
+                    ? `Roboczo: ${String(draftGrade).replace('.', ',')}`
+                    : savedGrade !== undefined
+                        ? `Zapisano: ${Number(savedGrade).toFixed(1).replace('.', ',')}`
+                        : details.examPending
+                            ? 'Oczekuje na egzamin'
+                            : !details.canGrade
+                                ? 'Brak ocen'
+                                : details.average < 50 && !details.hasCompletedExam
+                                    ? 'Domyślnie: 2,0'
+                                    : 'Do ocenienia';
+                return `<button type="button" onclick="selectSemesterStudent('${escapeHtml(student.id)}')" ${details.canGrade ? '' : 'disabled'} class="w-full px-4 py-3 text-left transition ${isSelected ? 'bg-indigo-50 ring-2 ring-inset ring-indigo-500' : 'hover:bg-slate-50'} disabled:cursor-not-allowed disabled:opacity-60">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="truncate text-sm font-semibold text-slate-900">${escapeHtml(student.lastName)} ${escapeHtml(student.firstName)}</div>
+                            <div class="mt-0.5 text-xs text-slate-500">Indeks ${escapeHtml(student.indexNumber)} · Średnia: <span class="${details.average !== null && details.average < 50 ? 'font-semibold text-red-700' : ''}">${averageText}</span></div>
+                        </div>
+                        <span class="shrink-0 text-xs ${draftGrade ? 'font-semibold text-indigo-700' : details.examPending ? 'text-amber-700' : !details.canGrade ? 'text-slate-400' : 'text-slate-500'}">${statusText}</span>
+                    </div>
+                </button>`;
+            }).join('');
+
+            if (!selectedStudent) {
+                currentPanel.innerHTML = '<p class="text-sm text-slate-500">Brak studentów gotowych do wystawienia oceny. Sprawdź listę osób oczekujących na wynik egzaminu.</p>';
+                keypad.innerHTML = renderSemesterKeypad('', false);
+                gradeNote.textContent = 'Ocena 2,0 jest domyślną propozycją przy średniej poniżej 50%.';
+            } else {
+                const details = getSemesterStudentDetails(selectedStudent, subjectId, columns);
+                const savedRecord = state.semesterGrades[subjectId]?.[selectedStudent.id];
+                const savedExamChanged = details.hasCompletedExam && (
+                    savedRecord?.classificationExamStatus !== details.exam.status ||
+                    Number(savedRecord?.classificationExamScore) !== Number(details.exam.score)
                 );
-                const defaultGrade = savedExamChanged
-                    ? (exam.status === 'exam-failed' ? '2.0' : '')
-                    : savedGrade !== undefined && savedGrade !== null
-                        ? String(savedGrade)
-                    : average !== null && average < 50 && !hasCompletedExam
-                        ? '2.0'
-                        : '';
-                const averageCell = average === null
-                    ? '<span class="text-slate-400">Brak ocen</span>'
-                    : `<span class="font-semibold ${average < 50 ? 'text-red-700' : 'text-slate-700'}">${average.toFixed(1)}%</span>`;
-                let examCell = '<span class="text-slate-400">Nie dotyczy</span>';
-                if (hasCompletedExam) {
-                    const passed = exam.status === 'passed';
-                    examCell = `<span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${passed ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
-                        <i class="ph ${passed ? 'ph-check-circle' : 'ph-x-circle'}"></i>
-                        Egzamin klasyfikacyjny: ${passed ? 'zaliczony' : 'niezaliczony'} (${Number(exam.score).toFixed(1)}%)
+                const currentGrade = drafts[selectedStudent.id] ?? (
+                    savedExamChanged
+                        ? (details.exam.status === 'exam-failed' ? '2.0' : '')
+                        : savedRecord?.grade !== undefined
+                            ? String(savedRecord.grade)
+                            : details.average < 50 && !details.hasCompletedExam ? '2.0' : ''
+                );
+                let examSummary = '<span class="text-slate-500">Brak egzaminu klasyfikacyjnego</span>';
+                if (details.hasCompletedExam) {
+                    const passed = details.exam.status === 'passed';
+                    examSummary = `<span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${passed ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
+                        Egzamin klasyfikacyjny: ${passed ? 'zaliczony' : 'niezaliczony'} (${Number(details.exam.score).toFixed(1)}%)
                     </span>`;
-                } else if (examPending) {
-                    examCell = '<span class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800"><i class="ph ph-clock"></i>Egzamin oczekuje na wynik</span>';
-                } else if (average !== null && average < 50) {
-                    examCell = '<span class="text-slate-500">Brak egzaminu</span>';
+                } else if (details.examPending) {
+                    examSummary = '<span class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">Egzamin oczekuje na wynik</span>';
                 }
 
-                const disabled = examPending || (average === null && !hasCompletedExam);
-                const gradeSelect = `<select id="semester-grade-${escapeHtml(student.id)}" ${disabled ? 'disabled' : ''} class="w-full min-w-48 rounded-lg border ${average !== null && average < 50 && !hasCompletedExam ? 'border-red-300 bg-red-50 text-red-800' : 'border-slate-300 bg-white text-slate-900'} px-2.5 py-2 text-sm focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600 disabled:cursor-not-allowed disabled:bg-slate-100">
-                    <option value="">-- Wybierz ocenę --</option>
-                    ${gradeOptions.map(([value, label]) => `<option value="${value}" ${defaultGrade === value ? 'selected' : ''}>${label}</option>`).join('')}
-                </select>`;
-                const canSave = !disabled;
-                const saveButton = `<button onclick="saveSemesterGrade('${escapeHtml(subject.id)}', '${escapeHtml(student.id)}')" ${canSave ? '' : 'disabled'} class="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:bg-slate-300">Zapisz</button>`;
-                const savedLabel = savedExamChanged
-                    ? '<div class="mt-1 text-[11px] font-medium text-amber-700">Wynik egzaminu zmienił się — sprawdź ocenę i zapisz ponownie.</div>'
-                    : savedGrade !== undefined && savedGrade !== null
-                        ? `<div class="mt-1 text-[11px] text-slate-500">Zapisano: ${Number(savedGrade).toFixed(1)}</div>`
-                        : '';
+                currentPanel.innerHTML = `
+                    <p class="text-xs font-semibold uppercase tracking-wide text-indigo-700">Aktualnie oceniany student</p>
+                    <h3 class="mt-2 text-xl font-bold text-slate-900">${escapeHtml(selectedStudent.lastName)} ${escapeHtml(selectedStudent.firstName)}</h3>
+                    <p class="mt-1 text-sm text-slate-500">Nr indeksu: ${escapeHtml(selectedStudent.indexNumber)}</p>
+                    <p class="mt-3 text-sm">Średnia bieżąca: <strong class="${details.average !== null && details.average < 50 ? 'text-red-700' : 'text-slate-900'}">${details.average === null ? '—' : `${details.average.toFixed(1)}%`}</strong></p>
+                    <div class="mt-2">${examSummary}</div>
+                    ${savedExamChanged ? '<p class="mt-2 text-xs font-medium text-amber-700">Wynik egzaminu zmienił się — wystaw ocenę ponownie.</p>' : ''}
+                    <p class="mt-3 text-sm text-slate-600">Wybrana ocena: <strong class="text-indigo-800">${currentGrade ? String(currentGrade).replace('.', ',') : '—'}</strong></p>`;
+                keypad.innerHTML = renderSemesterKeypad(currentGrade, true, subjectId, selectedStudent.id, details.average < 50 && !details.hasCompletedExam);
+                gradeNote.textContent = details.average < 50 && !details.hasCompletedExam
+                    ? 'Średnia poniżej 50% — domyślnie proponowana ocena 2,0. Wybierz ocenę na klawiaturze.'
+                    : 'Kliknij ocenę na klawiaturze, aby przypisać ją studentowi i przejść dalej.';
+            }
 
-                return `<tr class="hover:bg-slate-50">
-                    <td class="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-600">${escapeHtml(student.indexNumber)}</td>
-                    <td class="whitespace-nowrap px-4 py-3 font-medium text-slate-900">${escapeHtml(student.lastName)} ${escapeHtml(student.firstName)}</td>
-                    <td class="px-4 py-3 text-center">${averageCell}</td>
-                    <td class="px-4 py-3">${examCell}</td>
-                    <td class="px-4 py-3">${gradeSelect}${savedLabel}</td>
-                    <td class="px-4 py-3 text-right">${saveButton}</td>
-                </tr>`;
-            }).join('');
+            const draftCount = Object.keys(drafts).length;
+            pendingCount.textContent = draftCount === 0
+                ? 'Nie wybrano jeszcze ocen.'
+                : `Do zapisania: ${draftCount} ${draftCount === 1 ? 'ocena' : 'ocen'}.`;
+            saveButton.disabled = draftCount === 0 || saveButton.dataset.saving === 'true';
         };
 
-        window.saveSemesterGrade = async (subjectId, studentId) => {
+        function renderSemesterKeypad(selectedGrade, enabled, subjectId = '', studentId = '', failingDefault = false) {
+            const grades = ['5.0', '4.5', '4.0', '3.5', '3.0', '2.0'];
+            return grades.map(grade => {
+                const isFail = grade === '2.0';
+                const selected = String(selectedGrade) === grade;
+                const style = selected
+                    ? isFail ? 'border-red-500 bg-red-600 text-white ring-2 ring-red-200' : 'border-indigo-600 bg-indigo-700 text-white ring-2 ring-indigo-200'
+                    : isFail ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100' : 'border-slate-200 bg-white text-slate-800 hover:border-indigo-400 hover:bg-indigo-50';
+                return `<button type="button" onclick="chooseSemesterGrade('${escapeHtml(subjectId)}', '${escapeHtml(studentId)}', '${grade}')" ${enabled ? '' : 'disabled'} aria-label="Wybierz ocenę ${grade.replace('.', ',')}" class="rounded-xl border py-4 text-lg font-bold transition ${style} disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-300">${grade.replace('.', ',')}${failingDefault && isFail ? '<span class="block text-[10px] font-medium">propozycja</span>' : ''}</button>`;
+            }).join('');
+        }
+
+        window.selectSemesterStudent = (studentId) => {
+            state.selectedSemesterStudentId = studentId;
+            renderSemesterGrades();
+        };
+
+        window.chooseSemesterGrade = (subjectId, studentId, grade) => {
+            const allowedGrades = ['5.0', '4.5', '4.0', '3.5', '3.0', '2.0'];
+            if (!allowedGrades.includes(grade) || state.selectedSemesterSubjectId !== subjectId || state.selectedSemesterStudentId !== studentId) {
+                showToast("Nie można przypisać tej oceny.", "warning");
+                return;
+            }
             const subject = state.subjects.find(item => item.id === subjectId);
             const student = state.students.find(item => item.id === studentId);
             if (!canManageClassificationExam(subject) || !student || student.facultyId !== subject.facultyId) {
-                showToast("Brak uprawnień do zapisania oceny semestralnej.", "error");
+                showToast("Brak uprawnień do wystawiania tej oceny.", "error");
                 return;
             }
 
-            const select = document.getElementById(`semester-grade-${studentId}`);
-            const grade = select?.value;
-            const allowedGrades = ['5.0', '4.5', '4.0', '3.5', '3.0', '2.0'];
-            if (!allowedGrades.includes(grade)) {
-                showToast("Wybierz ocenę semestralną ze skali.", "warning");
-                select?.focus();
+            const details = getSemesterStudentDetails(student, subjectId, state.gradeColumns.filter(column => column.subjectId === subjectId));
+            if (!details.canGrade) {
+                showToast("Nie można jeszcze wystawić oceny temu studentowi.", "warning");
                 return;
             }
+            state.semesterGradeDrafts[subjectId] ??= {};
+            state.semesterGradeDrafts[subjectId][studentId] = grade;
 
-            const average = getWeightedAverage(
-                state.grades[subjectId]?.[studentId] || {},
-                state.gradeColumns.filter(column => column.subjectId === subjectId)
+            const students = state.students
+                .filter(item => item.facultyId === subject.facultyId)
+                .sort((a, b) => (a.lastName || '').localeCompare(b.lastName || '', 'pl'));
+            const currentIndex = students.findIndex(item => item.id === studentId);
+            const nextStudent = students.slice(currentIndex + 1).find(item =>
+                getSemesterStudentDetails(item, subjectId, state.gradeColumns.filter(column => column.subjectId === subjectId)).canGrade &&
+                !state.semesterGradeDrafts[subjectId][item.id]
             );
-            const exam = state.classificationExams[subjectId]?.[studentId];
-            if (average === null && !['passed', 'exam-failed'].includes(exam?.status)) {
-                showToast("Nie można wystawić oceny bez ocen bieżących lub wyniku egzaminu klasyfikacyjnego.", "warning");
-                return;
-            }
-            if (average !== null && average < 50 && exam?.status === 'awaiting') {
-                showToast("Poczekaj na wpisanie wyniku egzaminu klasyfikacyjnego.", "warning");
+            state.selectedSemesterStudentId = nextStudent?.id || studentId;
+            renderSemesterGrades();
+        };
+
+        window.saveSemesterGrades = async () => {
+            const subjectId = document.getElementById('semester-subject')?.value;
+            const facultyId = document.getElementById('semester-faculty')?.value;
+            const subject = state.subjects.find(item => item.id === subjectId && item.facultyId === facultyId);
+            if (!subject || !canManageClassificationExam(subject)) {
+                showToast("Brak uprawnień do zapisania ocen semestralnych.", "error");
                 return;
             }
 
-            try {
+            const drafts = state.semesterGradeDrafts[subjectId] || {};
+            const entries = Object.entries(drafts);
+            if (entries.length === 0) {
+                showToast("Nie ma ocen do zapisania.", "warning");
+                return;
+            }
+            const allowedGrades = new Set(['5.0', '4.5', '4.0', '3.5', '3.0', '2.0']);
+            if (entries.some(([, grade]) => !allowedGrades.has(grade))) {
+                showToast("W zestawie roboczym jest nieprawidłowa ocena. Odśwież widok i spróbuj ponownie.", "error");
+                return;
+            }
+
+            const saveButton = document.getElementById('save-semester-grades-btn');
+            saveButton.disabled = true;
+            saveButton.dataset.saving = 'true';
+            const columns = state.gradeColumns.filter(column => column.subjectId === subjectId);
+            const results = await Promise.allSettled(entries.map(async ([studentId, grade]) => {
+                const student = state.students.find(item => item.id === studentId);
+                if (!student || student.facultyId !== subject.facultyId) throw new Error('Student nie należy do wybranego wydziału.');
+                const details = getSemesterStudentDetails(student, subjectId, columns);
+                if (!details.canGrade) throw new Error('Student oczekuje na wynik egzaminu lub nie ma ocen bieżących.');
+
                 await setDoc(getDocRef('semesterGrades', `${subjectId}_${studentId}`), {
                     subjectId,
                     studentId,
                     grade: Number(grade),
-                    averageAtDecision: average,
-                    classificationExamStatus: exam?.status === 'passed' || exam?.status === 'exam-failed' ? exam.status : null,
-                    classificationExamScore: exam?.status === 'passed' || exam?.status === 'exam-failed' ? Number(exam.score) : null,
+                    averageAtDecision: details.average,
+                    classificationExamStatus: details.hasCompletedExam ? details.exam.status : null,
+                    classificationExamScore: details.hasCompletedExam ? Number(details.exam.score) : null,
                     updatedAt: new Date().toISOString(),
                     updatedByUid: state.currentUser.uid
                 });
-                showToast(`Zapisano ocenę semestralną ${grade.replace('.', ',')}.`, "success");
-            } catch (err) {
-                console.error(err);
-                showToast("Nie udało się zapisać oceny semestralnej.", "error");
+                return studentId;
+            }));
+
+            const failedStudentIds = [];
+            results.forEach((result, index) => {
+                if (result.status === 'fulfilled') delete drafts[entries[index][0]];
+                else {
+                    failedStudentIds.push(entries[index][0]);
+                    console.error(`Nie udało się zapisać oceny studenta ${entries[index][0]}:`, result.reason);
+                }
+            });
+
+            saveButton.dataset.saving = 'false';
+            renderSemesterGrades();
+            if (failedStudentIds.length) {
+                showToast(`Zapisano część ocen. Nie udało się zapisać ${failedStudentIds.length} ocen — pozostawiono je jako robocze.`, "error");
+            } else {
+                showToast(`Zapisano oceny semestralne dla ${results.length} ${results.length === 1 ? 'studenta' : 'studentów'}.`, "success");
             }
         };
 
