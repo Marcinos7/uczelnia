@@ -79,6 +79,32 @@
         .custom-scrollbar::-webkit-scrollbar-thumb:hover {
             background: #94a3b8;
         }
+        @media print {
+            body.printing-students * {
+                visibility: hidden !important;
+            }
+            body.printing-students #students-list-panel,
+            body.printing-students #students-list-panel * {
+                visibility: visible !important;
+            }
+            body.printing-students #students-list-panel {
+                position: absolute !important;
+                inset: 0 auto auto 0 !important;
+                width: 100% !important;
+                border: 0 !important;
+                box-shadow: none !important;
+                overflow: visible !important;
+            }
+            body.printing-students #students-list-panel .overflow-x-auto {
+                overflow: visible !important;
+            }
+            body.printing-students #students-list-panel .print-hide {
+                display: none !important;
+            }
+            body.printing-students #students-print-heading {
+                display: block !important;
+            }
+        }
     </style>
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
@@ -297,6 +323,9 @@
                                 </button>
                             </div>
                             <div id="subnav-deanery" class="subnav-group hidden items-center gap-1">
+                                <button onclick="switchMainTab('add-student')" id="nav-add-student" class="nav-tab-btn px-3 py-1.5 rounded-md text-xs font-medium text-indigo-200 hover:text-white hover:bg-indigo-800/60 flex items-center gap-1.5 whitespace-nowrap transition">
+                                    <i class="ph ph-user-plus"></i><span>Dodaj studenta</span>
+                                </button>
                                 <button onclick="switchMainTab('subjects')" id="nav-subjects" class="nav-tab-btn px-3 py-1.5 rounded-md text-xs font-medium text-indigo-200 hover:text-white hover:bg-indigo-800/60 flex items-center gap-1.5 whitespace-nowrap transition">
                                     <i class="ph ph-books"></i><span>Przedmioty i wydziały</span>
                                 </button>
@@ -484,52 +513,22 @@
             <!-- ZAKŁADKA 3: STUDENCI (ADMINISTRATOR / PROWADZĄCY)        -->
             <!-- ========================================================= -->
             <section id="tab-students" class="hidden space-y-6">
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                    <!-- Formularz dodawania studenta (tylko administrator) -->
-                    <div class="admin-only hidden lg:col-span-4">
-                        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs p-5">
-                            <h2 class="text-base font-semibold text-slate-900 flex items-center gap-2 pb-3 border-b border-slate-100">
-                                <i class="ph ph-user-plus text-indigo-700 text-lg"></i>
-                                <span>Dodaj nowego studenta</span>
-                            </h2>
-                            <form id="add-student-form" class="mt-4 space-y-4">
-                                <div>
-                                    <label class="block text-xs font-medium text-slate-700 mb-1">Numer indeksu *</label>
-                                    <input type="text" id="stu-index" required placeholder="np. 148290" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none">
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-medium text-slate-700 mb-1">Imię *</label>
-                                    <input type="text" id="stu-first-name" required placeholder="np. Jan" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none">
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-medium text-slate-700 mb-1">Nazwisko *</label>
-                                    <input type="text" id="stu-last-name" required placeholder="np. Kowalski" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none">
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-medium text-slate-700 mb-1">Wydział *</label>
-                                    <select id="stu-faculty" required class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none">
-                                        <option value="">-- Wybierz wydział --</option>
-                                    </select>
-                                </div>
-                                <button type="submit" class="w-full py-2.5 px-4 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-sm font-medium shadow-2xs transition">
-                                    Dodaj studenta do bazy
-                                </button>
-                            </form>
-                        </div>
-                    </div>
-
-                    <!-- Lista studentów -->
-                    <div class="lg:col-span-8">
-                        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+                <div id="students-list-panel" class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
                             <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
                                 <div>
                                     <h2 class="text-base font-semibold text-slate-900">Lista studentów</h2>
                                     <p class="text-xs text-slate-500">Lista studentów z wydziałów, do których masz dostęp</p>
                                 </div>
-                                <select id="filter-students-faculty" onchange="renderStudentsTable()" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-indigo-600 focus:outline-none">
-                                    <option value="ALL">Wszystkie wydziały</option>
-                                </select>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <select id="filter-students-faculty" onchange="renderStudentsTable()" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-indigo-600 focus:outline-none">
+                                        <option value="ALL">Wszystkie wydziały</option>
+                                    </select>
+                                    <button type="button" onclick="printStudentsList()" class="print-hide inline-flex items-center gap-1.5 rounded-lg bg-indigo-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-800 transition">
+                                        <i class="ph ph-printer"></i><span>Drukuj listę</span>
+                                    </button>
+                                </div>
                             </div>
+                            <h1 id="students-print-heading" class="hidden px-4 pt-4 text-xl font-bold text-slate-900"></h1>
                             <div class="overflow-x-auto">
                                 <table class="w-full text-left border-collapse">
                                     <thead>
@@ -537,14 +536,46 @@
                                             <th class="py-3 px-4 font-semibold">Nr indeksu</th>
                                             <th class="py-3 px-4 font-semibold">Imię i nazwisko</th>
                                             <th class="py-3 px-4 font-semibold">Wydział</th>
-                                            <th id="students-actions-header" class="admin-only hidden py-3 px-4 font-semibold text-right">Akcje</th>
+                                            <th id="students-actions-header" class="admin-only hidden print-hide py-3 px-4 font-semibold text-right">Akcje</th>
                                         </tr>
                                     </thead>
                                     <tbody id="students-table-body" class="divide-y divide-slate-200 text-sm"></tbody>
                                 </table>
                             </div>
+                </div>
+            </section>
+
+            <section id="tab-add-student" class="hidden space-y-6">
+                <div class="max-w-2xl bg-white rounded-xl border border-slate-200 shadow-2xs p-5">
+                    <h2 class="text-base font-semibold text-slate-900 flex items-center gap-2 pb-3 border-b border-slate-100">
+                        <i class="ph ph-user-plus text-indigo-700 text-lg"></i>
+                        <span>Dodaj nowego studenta</span>
+                    </h2>
+                    <form id="add-student-form" class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Numer indeksu *</label>
+                            <input type="text" id="stu-index" required placeholder="np. 148290" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none">
                         </div>
-                    </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Wydział *</label>
+                            <select id="stu-faculty" required class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none">
+                                <option value="">-- Wybierz wydział --</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Imię *</label>
+                            <input type="text" id="stu-first-name" required placeholder="np. Jan" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Nazwisko *</label>
+                            <input type="text" id="stu-last-name" required placeholder="np. Kowalski" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <button type="submit" class="w-full py-2.5 px-4 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-sm font-medium shadow-2xs transition">
+                                Dodaj studenta do bazy
+                            </button>
+                        </div>
+                    </form>
                 </div>
             </section>
 
@@ -1202,6 +1233,7 @@
             gradebook: 'journal',
             students: 'division',
             'classification-exams': 'division',
+            'add-student': 'deanery',
             subjects: 'deanery',
             users: 'deanery'
         };
@@ -1247,7 +1279,7 @@
                 return;
             }
 
-            const tabs = ['gradebook', 'classification-exams', 'students', 'subjects', 'users'];
+            const tabs = ['gradebook', 'classification-exams', 'students', 'add-student', 'subjects', 'users'];
             tabs.forEach(t => {
                 const section = document.getElementById(`tab-${t}`);
                 const btn = document.getElementById(`nav-${t}`);
@@ -2070,7 +2102,7 @@
                         <td class="py-3 px-4 font-mono text-xs text-slate-600">${escapeHtml(s.indexNumber)}</td>
                         <td class="py-3 px-4 font-medium text-slate-900">${escapeHtml(s.lastName)} ${escapeHtml(s.firstName)}</td>
                         <td class="py-3 px-4 text-slate-600">${facLabel}</td>
-                        ${showActions ? `<td class="py-3 px-4 text-right whitespace-nowrap">
+                        ${showActions ? `<td class="print-hide py-3 px-4 text-right whitespace-nowrap">
                             <button onclick="openEditStudentModal('${s.id}')" class="p-1.5 text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 rounded-lg transition" title="Edytuj">
                                 <i class="ph ph-pencil-simple text-base"></i>
                             </button>
@@ -2081,6 +2113,27 @@
                     </tr>
                 `;
             }).join('');
+        };
+
+        window.printStudentsList = () => {
+            if (!canAccessDivision()) {
+                showToast("Brak uprawnień do wydruku listy studentów.", "error");
+                return;
+            }
+
+            switchMainTab('students');
+            renderStudentsTable();
+            const facultySelect = document.getElementById('filter-students-faculty');
+            const facultyTitle = facultySelect?.value === 'ALL'
+                ? (isAdmin() ? 'Wszystkie wydziały' : 'Moje wydziały')
+                : facultySelect?.selectedOptions[0]?.textContent || 'Wydział';
+            const title = document.getElementById('students-print-heading');
+            title.textContent = `Lista studentów — ${facultyTitle} — ${new Date().toLocaleDateString('pl-PL')}`;
+
+            const cleanup = () => document.body.classList.remove('printing-students');
+            window.addEventListener('afterprint', cleanup, { once: true });
+            document.body.classList.add('printing-students');
+            window.print();
         };
 
         window.openEditStudentModal = (studentId) => {
