@@ -295,6 +295,9 @@
                                 <button onclick="switchMainTab('classification-exams')" id="nav-classification-exams" class="nav-tab-btn px-3 py-1.5 rounded-md text-xs font-medium text-indigo-200 hover:text-white hover:bg-indigo-800/60 flex items-center gap-1.5 whitespace-nowrap transition">
                                     <i class="ph ph-exam"></i><span>Egzaminy klasyfikacyjne</span>
                                 </button>
+                                <button onclick="switchMainTab('semester-grades')" id="nav-semester-grades" class="nav-tab-btn px-3 py-1.5 rounded-md text-xs font-medium text-indigo-200 hover:text-white hover:bg-indigo-800/60 flex items-center gap-1.5 whitespace-nowrap transition">
+                                    <i class="ph ph-graduation-cap"></i><span>Oceny semestralne</span>
+                                </button>
                             </div>
                             <div id="subnav-deanery" class="subnav-group hidden items-center gap-1">
                                 <button onclick="switchMainTab('add-student')" id="nav-add-student" class="nav-tab-btn px-3 py-1.5 rounded-md text-xs font-medium text-indigo-200 hover:text-white hover:bg-indigo-800/60 flex items-center gap-1.5 whitespace-nowrap transition">
@@ -426,6 +429,57 @@
                     </div>
                     <div>
                         Średnia ważona = &Sigma;(ocena &times; waga) / &Sigma;wag
+                    </div>
+                </div>
+            </section>
+
+            <section id="tab-semester-grades" class="hidden space-y-5">
+                <div class="bg-white rounded-xl border border-slate-200 shadow-2xs p-4 sm:p-5">
+                    <div class="flex items-start gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
+                            <i class="ph ph-graduation-cap text-xl"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-base font-semibold text-slate-900">Oceny semestralne</h2>
+                            <p class="mt-1 text-sm text-slate-500">Średnia ważona pomaga w wystawieniu oceny końcowej. Wykładowca wybiera ocenę samodzielnie. Przy średniej poniżej 50% system podpowiada 2,0; jeśli odbył się egzamin klasyfikacyjny, podstawą decyzji jest jego wynik.</p>
+                        </div>
+                    </div>
+                    <div class="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label for="semester-faculty" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Wydział</label>
+                            <select id="semester-faculty" onchange="onSemesterFacultyChange()" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600">
+                                <option value="">-- Wybierz wydział --</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="semester-subject" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Przedmiot</label>
+                            <select id="semester-subject" onchange="renderSemesterGrades()" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600" disabled>
+                                <option value="">-- Najpierw wybierz wydział --</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+                    <div class="p-4 sm:p-5 border-b border-slate-100">
+                        <h3 class="text-sm font-semibold text-slate-900">Oceny końcowe studentów</h3>
+                        <p class="text-xs text-slate-500 mt-1">Skala: 5,0 · 4,5 · 4,0 · 3,5 · 3,0 · 2,0. Ocena jest zapisywana po kliknięciu „Zapisz”.</p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500">
+                                    <th class="py-3 px-4 font-semibold">Nr indeksu</th>
+                                    <th class="py-3 px-4 font-semibold">Student</th>
+                                    <th class="py-3 px-4 font-semibold text-center">Średnia bieżąca</th>
+                                    <th class="py-3 px-4 font-semibold">Egzamin klasyfikacyjny</th>
+                                    <th class="py-3 px-4 font-semibold">Ocena semestralna</th>
+                                    <th class="py-3 px-4 font-semibold text-right">Akcja</th>
+                                </tr>
+                            </thead>
+                            <tbody id="semester-grades-body" class="divide-y divide-slate-200 text-sm">
+                                <tr><td colspan="6" class="py-8 px-4 text-center text-slate-400">Wybierz wydział i przedmiot.</td></tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </section>
@@ -832,6 +886,7 @@
             gradeColumns: [],       // Kolumny ocen dla wybranego przedmiotu { id, subjectId, type, weight, description, createdByUid, createdByName, createdAt }
             grades: {},             // Mapa ocen: { [studentId]: { [columnId]: number } }
             classificationExams: {}, // Decyzje i wyniki egzaminów: { [subjectId]: { [studentId]: { status, score } } }
+            semesterGrades: {},    // Oceny końcowe: { [subjectId]: { [studentId]: { grade, ... } } }
             selectedFacultyId: '',
             selectedSubjectId: '',
             unsubscribers: []       // Subskrypcje onSnapshot do czyszczenia przy wylogowaniu
@@ -1145,6 +1200,7 @@
                 renderStudentsTable();
                 renderGradebookTable();
                 renderClassificationExams();
+                renderSemesterGrades();
             }, (err) => console.error("Błąd subskrypcji students:", err));
 
             // 4. Przedmioty
@@ -1153,12 +1209,14 @@
                 state.subjects.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'pl'));
                 populateGradebookSubjectSelect();
                 populateClassificationSubjectSelect();
+                populateSemesterSubjectSelect();
                 populateFacultySelects();
                 renderSubjectsTable();
                 renderStudentsTable();
                 updateSubjectHeaderInfo();
                 updateCategoryAccess();
                 renderClassificationExams();
+                renderSemesterGrades();
             }, (err) => console.error("Błąd subskrypcji subjects:", err));
 
             // 5. Kolumny ocen (pobieramy wszystkie i filtrujemy po wybranym przedmiocie w pamięci)
@@ -1167,6 +1225,7 @@
                 state.gradeColumns.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
                 renderGradebookTable();
                 renderClassificationExams();
+                renderSemesterGrades();
             }, (err) => console.error("Błąd subskrypcji gradeColumns:", err));
 
             // 6. Oceny studentów (dokumenty w kolekcji 'grades' o ID = `${subjectId}_${studentId}`)
@@ -1182,6 +1241,7 @@
                 state.grades = gradesMap;
                 renderGradebookTable();
                 renderClassificationExams();
+                renderSemesterGrades();
             }, (err) => console.error("Błąd subskrypcji grades:", err));
 
             const unsubClassificationExams = onSnapshot(getColRef('classificationExams'), (snap) => {
@@ -1195,9 +1255,22 @@
                 state.classificationExams = examsMap;
                 renderClassificationExams();
                 renderGradebookTable();
+                renderSemesterGrades();
             }, (err) => console.error("Błąd subskrypcji classificationExams:", err));
 
-            state.unsubscribers.push(unsubUsers, unsubFaculties, unsubStudents, unsubSubjects, unsubCols, unsubGrades, unsubClassificationExams);
+            const unsubSemesterGrades = onSnapshot(getColRef('semesterGrades'), (snap) => {
+                const semesterGradesMap = {};
+                snap.docs.forEach(d => {
+                    const data = d.data();
+                    if (!data.subjectId || !data.studentId) return;
+                    if (!semesterGradesMap[data.subjectId]) semesterGradesMap[data.subjectId] = {};
+                    semesterGradesMap[data.subjectId][data.studentId] = data;
+                });
+                state.semesterGrades = semesterGradesMap;
+                renderSemesterGrades();
+            }, (err) => console.error("Błąd subskrypcji semesterGrades:", err));
+
+            state.unsubscribers.push(unsubUsers, unsubFaculties, unsubStudents, unsubSubjects, unsubCols, unsubGrades, unsubClassificationExams, unsubSemesterGrades);
         }
 
         // =========================================================================
@@ -1207,6 +1280,7 @@
             gradebook: 'journal',
             students: 'division',
             'classification-exams': 'division',
+            'semester-grades': 'division',
             'add-student': 'deanery',
             subjects: 'deanery',
             users: 'deanery'
@@ -1253,7 +1327,7 @@
                 return;
             }
 
-            const tabs = ['gradebook', 'classification-exams', 'students', 'add-student', 'subjects', 'users'];
+            const tabs = ['gradebook', 'classification-exams', 'semester-grades', 'students', 'add-student', 'subjects', 'users'];
             tabs.forEach(t => {
                 const section = document.getElementById(`tab-${t}`);
                 const btn = document.getElementById(`nav-${t}`);
@@ -1329,6 +1403,7 @@
             const selects = [
                 { id: 'select-faculty', placeholder: '-- Wybierz wydział --', keepValue: true },
                 { id: 'classification-faculty', placeholder: '-- Wybierz wydział --', keepValue: true },
+                { id: 'semester-faculty', placeholder: '-- Wybierz wydział --', keepValue: true },
                 { id: 'stu-faculty', placeholder: '-- Wybierz wydział --', keepValue: true },
                 { id: 'sub-faculty', placeholder: '-- Wybierz wydział --', keepValue: true },
                 { id: 'filter-students-faculty', placeholder: isAdmin() ? 'Wszystkie wydziały' : 'Moje wydziały', allValue: 'ALL', keepValue: true }
@@ -1345,7 +1420,7 @@
                 state.faculties
                     .filter(faculty => {
                         if (isAdmin() || !ownedFacultyIds) return true;
-                        if (cfg.id === 'classification-faculty' || cfg.id === 'filter-students-faculty') {
+                        if (cfg.id === 'classification-faculty' || cfg.id === 'semester-faculty' || cfg.id === 'filter-students-faculty') {
                             return ownedFacultyIds.has(faculty.id);
                         }
                         return true;
@@ -1369,6 +1444,7 @@
                 populateGradebookSubjectSelect();
             }
             populateClassificationSubjectSelect();
+            populateSemesterSubjectSelect();
         }
 
         window.onFacultyChange = () => {
@@ -1462,6 +1538,46 @@
             }
         }
 
+        window.onSemesterFacultyChange = () => {
+            populateSemesterSubjectSelect();
+            renderSemesterGrades();
+        };
+
+        function populateSemesterSubjectSelect() {
+            const facultySelect = document.getElementById('semester-faculty');
+            const subjectSelect = document.getElementById('semester-subject');
+            if (!facultySelect || !subjectSelect) return;
+
+            const previousSubjectId = subjectSelect.value;
+            const facultyId = facultySelect.value;
+            subjectSelect.innerHTML = '';
+            if (!facultyId) {
+                subjectSelect.innerHTML = '<option value="">-- Najpierw wybierz wydział --</option>';
+                subjectSelect.disabled = true;
+                return;
+            }
+
+            const subjects = state.subjects.filter(subject =>
+                subject.facultyId === facultyId && canManageClassificationExam(subject)
+            );
+            subjectSelect.disabled = subjects.length === 0;
+            if (subjects.length === 0) {
+                subjectSelect.innerHTML = '<option value="">-- Brak przedmiotów na tym wydziale --</option>';
+                return;
+            }
+
+            subjectSelect.innerHTML = '<option value="">-- Wybierz przedmiot --</option>';
+            subjects.forEach(subject => {
+                const option = document.createElement('option');
+                option.value = subject.id;
+                option.textContent = subject.name;
+                subjectSelect.appendChild(option);
+            });
+            if (subjects.some(subject => subject.id === previousSubjectId)) {
+                subjectSelect.value = previousSubjectId;
+            }
+        }
+
         function updateSubjectHeaderInfo() {
             const subject = getSelectedSubject();
             const toolbar = document.getElementById('subject-toolbar');
@@ -1512,6 +1628,151 @@
             });
             return totalWeight > 0 ? weightedSum / totalWeight : null;
         }
+
+        window.renderSemesterGrades = () => {
+            const tbody = document.getElementById('semester-grades-body');
+            const facultyId = document.getElementById('semester-faculty')?.value;
+            const subjectId = document.getElementById('semester-subject')?.value;
+            if (!tbody) return;
+            if (!facultyId || !subjectId) {
+                tbody.innerHTML = '<tr><td colspan="6" class="py-8 px-4 text-center text-slate-400">Wybierz wydział i przedmiot.</td></tr>';
+                return;
+            }
+
+            const subject = state.subjects.find(item => item.id === subjectId && item.facultyId === facultyId);
+            if (!subject || !canManageClassificationExam(subject)) {
+                tbody.innerHTML = '<tr><td colspan="6" class="py-8 px-4 text-center text-slate-400">Nie masz uprawnień do wystawiania ocen z tego przedmiotu.</td></tr>';
+                return;
+            }
+
+            const columns = state.gradeColumns.filter(column => column.subjectId === subject.id);
+            const subjectGrades = state.grades[subject.id] || {};
+            const subjectExams = state.classificationExams[subject.id] || {};
+            const savedGrades = state.semesterGrades[subject.id] || {};
+            const students = state.students
+                .filter(student => student.facultyId === facultyId)
+                .sort((a, b) => (a.lastName || '').localeCompare(b.lastName || '', 'pl'));
+
+            if (students.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="py-8 px-4 text-center text-slate-500">Brak studentów przypisanych do tego wydziału.</td></tr>';
+                return;
+            }
+
+            const gradeOptions = [
+                ['5.0', '5,0 — bardzo dobry'],
+                ['4.5', '4,5 — dobry plus'],
+                ['4.0', '4,0 — dobry'],
+                ['3.5', '3,5 — dostateczny plus'],
+                ['3.0', '3,0 — dostateczny'],
+                ['2.0', '2,0 — niedostateczny']
+            ];
+
+            tbody.innerHTML = students.map(student => {
+                const average = getWeightedAverage(subjectGrades[student.id] || {}, columns);
+                const exam = subjectExams[student.id];
+                const hasCompletedExam = exam?.status === 'passed' || exam?.status === 'exam-failed';
+                const examPending = exam?.status === 'awaiting' && average !== null && average < 50;
+                const savedRecord = savedGrades[student.id];
+                const savedGrade = savedRecord?.grade;
+                const savedExamChanged = hasCompletedExam && (
+                    savedRecord?.classificationExamStatus !== exam.status ||
+                    Number(savedRecord?.classificationExamScore) !== Number(exam.score)
+                );
+                const defaultGrade = savedExamChanged
+                    ? (exam.status === 'exam-failed' ? '2.0' : '')
+                    : savedGrade !== undefined && savedGrade !== null
+                        ? String(savedGrade)
+                    : average !== null && average < 50 && !hasCompletedExam
+                        ? '2.0'
+                        : '';
+                const averageCell = average === null
+                    ? '<span class="text-slate-400">Brak ocen</span>'
+                    : `<span class="font-semibold ${average < 50 ? 'text-red-700' : 'text-slate-700'}">${average.toFixed(1)}%</span>`;
+                let examCell = '<span class="text-slate-400">Nie dotyczy</span>';
+                if (hasCompletedExam) {
+                    const passed = exam.status === 'passed';
+                    examCell = `<span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${passed ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
+                        <i class="ph ${passed ? 'ph-check-circle' : 'ph-x-circle'}"></i>
+                        Egzamin klasyfikacyjny: ${passed ? 'zaliczony' : 'niezaliczony'} (${Number(exam.score).toFixed(1)}%)
+                    </span>`;
+                } else if (examPending) {
+                    examCell = '<span class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800"><i class="ph ph-clock"></i>Egzamin oczekuje na wynik</span>';
+                } else if (average !== null && average < 50) {
+                    examCell = '<span class="text-slate-500">Brak egzaminu</span>';
+                }
+
+                const disabled = examPending || (average === null && !hasCompletedExam);
+                const gradeSelect = `<select id="semester-grade-${escapeHtml(student.id)}" ${disabled ? 'disabled' : ''} class="w-full min-w-48 rounded-lg border ${average !== null && average < 50 && !hasCompletedExam ? 'border-red-300 bg-red-50 text-red-800' : 'border-slate-300 bg-white text-slate-900'} px-2.5 py-2 text-sm focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600 disabled:cursor-not-allowed disabled:bg-slate-100">
+                    <option value="">-- Wybierz ocenę --</option>
+                    ${gradeOptions.map(([value, label]) => `<option value="${value}" ${defaultGrade === value ? 'selected' : ''}>${label}</option>`).join('')}
+                </select>`;
+                const canSave = !disabled;
+                const saveButton = `<button onclick="saveSemesterGrade('${escapeHtml(subject.id)}', '${escapeHtml(student.id)}')" ${canSave ? '' : 'disabled'} class="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:bg-slate-300">Zapisz</button>`;
+                const savedLabel = savedExamChanged
+                    ? '<div class="mt-1 text-[11px] font-medium text-amber-700">Wynik egzaminu zmienił się — sprawdź ocenę i zapisz ponownie.</div>'
+                    : savedGrade !== undefined && savedGrade !== null
+                        ? `<div class="mt-1 text-[11px] text-slate-500">Zapisano: ${Number(savedGrade).toFixed(1)}</div>`
+                        : '';
+
+                return `<tr class="hover:bg-slate-50">
+                    <td class="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-600">${escapeHtml(student.indexNumber)}</td>
+                    <td class="whitespace-nowrap px-4 py-3 font-medium text-slate-900">${escapeHtml(student.lastName)} ${escapeHtml(student.firstName)}</td>
+                    <td class="px-4 py-3 text-center">${averageCell}</td>
+                    <td class="px-4 py-3">${examCell}</td>
+                    <td class="px-4 py-3">${gradeSelect}${savedLabel}</td>
+                    <td class="px-4 py-3 text-right">${saveButton}</td>
+                </tr>`;
+            }).join('');
+        };
+
+        window.saveSemesterGrade = async (subjectId, studentId) => {
+            const subject = state.subjects.find(item => item.id === subjectId);
+            const student = state.students.find(item => item.id === studentId);
+            if (!canManageClassificationExam(subject) || !student || student.facultyId !== subject.facultyId) {
+                showToast("Brak uprawnień do zapisania oceny semestralnej.", "error");
+                return;
+            }
+
+            const select = document.getElementById(`semester-grade-${studentId}`);
+            const grade = select?.value;
+            const allowedGrades = ['5.0', '4.5', '4.0', '3.5', '3.0', '2.0'];
+            if (!allowedGrades.includes(grade)) {
+                showToast("Wybierz ocenę semestralną ze skali.", "warning");
+                select?.focus();
+                return;
+            }
+
+            const average = getWeightedAverage(
+                state.grades[subjectId]?.[studentId] || {},
+                state.gradeColumns.filter(column => column.subjectId === subjectId)
+            );
+            const exam = state.classificationExams[subjectId]?.[studentId];
+            if (average === null && !['passed', 'exam-failed'].includes(exam?.status)) {
+                showToast("Nie można wystawić oceny bez ocen bieżących lub wyniku egzaminu klasyfikacyjnego.", "warning");
+                return;
+            }
+            if (average !== null && average < 50 && exam?.status === 'awaiting') {
+                showToast("Poczekaj na wpisanie wyniku egzaminu klasyfikacyjnego.", "warning");
+                return;
+            }
+
+            try {
+                await setDoc(getDocRef('semesterGrades', `${subjectId}_${studentId}`), {
+                    subjectId,
+                    studentId,
+                    grade: Number(grade),
+                    averageAtDecision: average,
+                    classificationExamStatus: exam?.status === 'passed' || exam?.status === 'exam-failed' ? exam.status : null,
+                    classificationExamScore: exam?.status === 'passed' || exam?.status === 'exam-failed' ? Number(exam.score) : null,
+                    updatedAt: new Date().toISOString(),
+                    updatedByUid: state.currentUser.uid
+                });
+                showToast(`Zapisano ocenę semestralną ${grade.replace('.', ',')}.`, "success");
+            } catch (err) {
+                console.error(err);
+                showToast("Nie udało się zapisać oceny semestralnej.", "error");
+            }
+        };
 
         window.renderClassificationExams = () => {
             const tbody = document.getElementById('classification-exams-body');
